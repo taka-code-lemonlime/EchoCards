@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EchoCards</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="EchoCards">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            light: '#a5f3fc',
+                            DEFAULT: '#22d3ee', // 英会話らしい爽やかなシアン
+                            dark: '#0891b2',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        .perspective-1000 { perspective: 1000px; }
+        .transform-style-3d { transform-style: preserve-3d; }
+        .backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+        .rotate-y-180 { transform: rotateY(180deg); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        body { -webkit-tap-highlight-color: transparent; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between font-sans overflow-x-hidden">
+
+    <header class="bg-slate-900/80 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40 px-4 py-3">
+        <div class="max-w-md mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-brand flex items-center justify-center text-slate-950 font-bold">
+                    <i class="fa-solid fa-comment-dots text-sm"></i>
+                </div>
+                <h1 class="text-lg font-bold tracking-tight text-brand">Echo<span class="text-white">Cards</span></h1>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <select id="categorySelect" onchange="changeCategory(this.value)" class="bg-slate-800 text-[10px] font-bold text-slate-200 border border-slate-700 rounded-lg px-2 py-2 outline-none w-24">
+                </select>
+                <button onclick="toggleSettingsModal(true)" class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center text-slate-400">
+                    <i class="fa-solid fa-gear"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow flex flex-col items-center justify-center px-4 py-4 max-w-md mx-auto w-full gap-4">
+        
+        <div class="w-full flex items-center justify-between text-[11px] text-slate-500 px-1 font-bold">
+            <span id="progressText">Loading...</span>
+            <select id="modeSelect" onchange="changeMode(this.value)" class="bg-transparent text-brand border-none outline-none">
+                <option value="normal">📋 登録順</option>
+                <option value="weak">🔺 苦手優先</option>
+                <option value="forgotten">⏳ 忘却順</option>
+                <option value="random">🔀 ランダム</option>
+            </select>
+        </div>
+
+        <div class="w-full perspective-1000 h-[380px]">
+            <div id="flashcard" class="relative w-full h-full transition-transform duration-500 transform-style-3d">
+                
+                <div class="absolute w-full h-full backface-hidden bg-slate-900 border border-slate-800 rounded-3xl p-8 flex flex-col items-center justify-between shadow-2xl">
+                    <div class="text-[10px] text-brand font-black tracking-[0.2em] uppercase opacity-60">Listening Phase</div>
+                    
+                    <div class="flex flex-col items-center gap-8">
+                        <button onclick="playVoice('problem')" class="w-24 h-24 rounded-full bg-brand/10 border-4 border-brand flex items-center justify-center text-brand text-4xl shadow-[0_0_30px_rgba(34,211,236,0.2)] active:scale-90 transition-transform">
+                            <i class="fa-solid fa-ear-listen"></i>
+                        </button>
+                        <p class="text-slate-400 text-sm font-medium animate-pulse">聴いて、答えてください</p>
+                    </div>
+
+                    <div class="w-full">
+                        <div id="hintBox" class="bg-slate-950/50 border border-slate-800 rounded-2xl p-4 min-h-[60px] flex items-center justify-center text-center transition-all">
+                            <button id="hintBtn" onclick="toggleHint(event)" class="text-xs font-bold text-slate-500 hover:text-slate-300">
+                                <i class="fa-solid fa-eye mr-1"></i> 日本語ヒントを表示
+                            </button>
+                            <p id="hintText" class="hidden text-sm text-slate-200 font-bold leading-relaxed"></p>
+                        </div>
+                    </div>
+
+                    <button onclick="flipCard()" class="text-[11px] text-slate-500 font-bold uppercase tracking-widest border-b border-slate-800 pb-1">
+                        Tap to check answer <i class="fa-solid fa-chevron-right ml-1"></i>
+                    </button>
+                </div>
+                
+                <div class="absolute w-full h-full backface-hidden rotate-y-180 bg-slate-900 border-2 border-brand/30 rounded-3xl p-8 flex flex-col items-center justify-between shadow-2xl overflow-y-auto no-scrollbar">
+                    <div class="text-[10px] text-slate-500 font-black tracking-[0.2em] uppercase">Answer & Feedback</div>
+                    
+                    <div class="w-full flex flex-col items-center gap-6 py-4">
+                        <div class="text-center space-y-2">
+                            <span class="text-[10px] text-brand font-bold">Your Response:</span>
+                            <p id="backText" class="text-xl font-black text-white leading-tight"></p>
+                        </div>
+                        
+                        <button onclick="playVoice('answer')" class="flex items-center gap-2 px-6 py-2 rounded-full bg-slate-800 text-brand text-xs font-bold active:scale-95 transition-all">
+                            <i class="fa-solid fa-volume-high"></i> Listen to Native
+                        </button>
+
+                        <div id="explanationBox" class="w-full bg-slate-950/80 rounded-2xl p-4 border border-slate-800/50">
+                            <p id="explanationText" class="text-xs text-slate-400 leading-relaxed"></p>
+                        </div>
+                    </div>
+
+                    <button onclick="flipCard()" class="text-[11px] text-slate-600 font-bold uppercase">
+                        <i class="fa-solid fa-rotate-left mr-1"></i> Back to Listening
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="syncStatusBadge" class="text-blue-400 text-[10px] font-bold animate-pulse hidden">
+            <i class="fa-solid fa-arrows-rotate animate-spin mr-1"></i> ログ同期中...
+        </div>
+
+    </main>
+
+    <footer class="bg-slate-900/50 border-t border-slate-800/80 px-6 py-8">
+        <div class="max-w-md mx-auto flex gap-3">
+            <button onclick="handleResponse('wrong')" class="flex-1 bg-slate-900 border border-red-900/30 text-red-500 py-4 rounded-2xl font-black text-xs active:bg-red-950/20 transition-all">✕ 違った</button>
+            <button onclick="handleResponse('pass')" class="flex-1 bg-slate-900 border border-slate-800 text-slate-500 py-4 rounded-2xl font-black text-xs active:bg-slate-800 transition-all">SKIP</button>
+            <button onclick="handleResponse('correct')" class="flex-1 bg-brand text-slate-950 py-4 rounded-2xl font-black text-xs shadow-lg shadow-brand/20 active:scale-95 transition-all">✓ 覚えた！</button>
+        </div>
+    </footer>
+
+    <div id="settingsModal" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center p-6 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-sm w-full shadow-2xl flex flex-col gap-4">
+            <h3 class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-gear text-brand"></i> Settings</h3>
+            <input type="password" id="apiUrlInput" placeholder="GAS Web App URL" class="bg-slate-950 text-sm text-white border border-slate-800 rounded-xl px-4 py-3 outline-none focus:border-brand w-full">
+            <button onclick="saveSettings()" class="w-full bg-brand text-slate-950 font-bold py-3 rounded-xl">Save & Start</button>
+            <button onclick="toggleSettingsModal(false)" class="w-full text-slate-500 text-xs font-bold">Cancel</button>
+        </div>
+    </div>
+
+    <div id="roundCompleteModal" class="fixed inset-0 bg-black/95 backdrop-blur-md z-50 flex items-center justify-center p-6 hidden text-center">
+        <div class="flex flex-col gap-6">
+            <div class="text-5xl">🏆</div>
+            <h3 class="text-xl font-bold">Good Job!</h3>
+            <p id="completedTotalCount" class="text-slate-400 text-sm"></p>
+            <button onclick="restartRound()" class="bg-brand text-slate-950 font-bold px-8 py-3 rounded-xl">Next Round</button>
+        </div>
+    </div>
+
+    <script>
+        let cards = [];
+        let currentIndex = 0;
+        let isFlipped = false;
+        let currentCategory = '';
+        let currentMode = 'normal';
+        let isSubmitting = false;
+
+        // 音声合成の設定
+        const synth = window.speechSynthesis;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedUrl = localStorage.getItem('echocards_api_url');
+            if (savedUrl) {
+                document.getElementById('apiUrlInput').value = savedUrl;
+                loadSheetListAndCards();
+            } else {
+                toggleSettingsModal(true);
+            }
+            
+            currentMode = localStorage.getItem('echocards_mode') || 'normal';
+            document.getElementById('modeSelect').value = currentMode;
+        });
+
+        function toggleSettingsModal(show) {
+            document.getElementById('settingsModal').classList.toggle('hidden', !show);
+        }
+
+        function saveSettings() {
+            const url = document.getElementById('apiUrlInput').value.trim();
+            if (!url.startsWith('https://script.google.com')) return alert('URL Invalid');
+            localStorage.setItem('echocards_api_url', url);
+            toggleSettingsModal(false);
+            loadSheetListAndCards();
+        }
+
+        async function loadSheetListAndCards() {
+            const apiUrl = localStorage.getItem('echocards_api_url');
+            try {
+                const response = await fetch(`${apiUrl}?sheet=__list__`);
+                const sheetNames = await response.json();
+                const selectEl = document.getElementById('categorySelect');
+                selectEl.innerHTML = '';
+                sheetNames.forEach(name => {
+                    const opt = document.createElement('option');
+                    opt.value = name; opt.innerText = name;
+                    selectEl.appendChild(opt);
+                });
+                currentCategory = localStorage.getItem('echocards_category') || sheetNames[0];
+                selectEl.value = currentCategory;
+                loadCards();
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadCards() {
+            const apiUrl = localStorage.getItem('echocards_api_url');
+            document.getElementById('progressText').innerText = "Syncing...";
+            try {
+                const response = await fetch(`${apiUrl}?sheet=${encodeURIComponent(currentCategory)}`);
+                cards = await response.json();
+                applyModeAndSort();
+            } catch (e) { document.getElementById('progressText').innerText = "Error"; }
+        }
+
+        function changeCategory(val) {
+            currentCategory = val;
+            localStorage.setItem('echocards_category', val);
+            loadCards();
+        }
+
+        function changeMode(val) {
+            currentMode = val;
+            localStorage.setItem('echocards_mode', val);
+            applyModeAndSort();
+        }
+
+        function applyModeAndSort() {
+            if (currentMode === 'weak') cards.sort((a,b) => (a.Correct_Count||0) - (b.Correct_Count||0));
+            else if (currentMode === 'normal') cards.sort((a,b) => b.ID - a.ID);
+            else if (currentMode === 'random') cards.sort(() => Math.random() - 0.5);
+            else if (currentMode === 'forgotten') cards.sort((a,b) => new Date(a.Last_Date||0) - new Date(b.Last_Date||0));
+            
+            currentIndex = 0;
+            resetCardState();
+            displayCard();
+        }
+
+        function displayCard() {
+            if (!cards.length) return;
+            const card = cards[currentIndex];
+            
+            // 表面の初期化
+            document.getElementById('hintText').innerText = card.Hint || 'No Hint';
+            document.getElementById('hintText').classList.add('hidden');
+            document.getElementById('hintBtn').classList.remove('hidden');
+
+            // 裏面の初期化
+            document.getElementById('backText').innerText = card.Answer || card.Problem;
+            document.getElementById('explanationText').innerText = card.Explanation || '';
+            
+            document.getElementById('progressText').innerText = `${currentIndex + 1} / ${cards.length}`;
+            
+            // カードが変わった瞬間に問題を読み上げる
+            setTimeout(() => playVoice('problem'), 500);
+        }
+
+        function playVoice(type) {
+            const card = cards[currentIndex];
+            const text = (type === 'problem') ? card.Problem : card.Answer;
+            if (!text) return;
+
+            synth.cancel();
+            const uttr = new SpeechSynthesisUtterance(text);
+            uttr.lang = 'en-US';
+            uttr.rate = 0.9;
+            synth.speak(uttr);
+        }
+
+        function toggleHint(e) {
+            e.stopPropagation();
+            document.getElementById('hintText').classList.remove('hidden');
+            document.getElementById('hintBtn').classList.add('hidden');
+        }
+
+        function flipCard() {
+            isFlipped = !isFlipped;
+            document.getElementById('flashcard').classList.toggle('rotate-y-180', isFlipped);
+            // 裏面に返した瞬間に正解音声を流す
+            if (isFlipped) setTimeout(() => playVoice('answer'), 400);
+        }
+
+        function resetCardState() {
+            isFlipped = false;
+            document.getElementById('flashcard').classList.remove('rotate-y-180');
+        }
+
+        async function handleResponse(action) {
+            if (isSubmitting || !cards.length) return;
+            isSubmitting = true;
+            const card = cards[currentIndex];
+            const apiUrl = localStorage.getItem('echocards_api_url');
+
+            if (action !== 'pass') {
+                document.getElementById('syncStatusBadge').classList.remove('hidden');
+                if (action === 'correct') card.Correct_Count = (Number(card.Correct_Count)||0)+1;
+            }
+
+            resetCardState();
+            setTimeout(() => {
+                if (currentIndex + 1 >= cards.length) {
+                    document.getElementById('roundCompleteModal').classList.remove('hidden');
+                } else {
+                    currentIndex++;
+                    displayCard();
+                }
+                isSubmitting = false;
+            }, 300);
+
+            if (action === 'pass') return;
+
+            try {
+                await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain' },
+                    body: JSON.stringify({
+                        sheetName: currentCategory,
+                        rowIndex: card.rowIndex,
+                        isCorrect: (action === 'correct')
+                    })
+                });
+                document.getElementById('syncStatusBadge').classList.add('hidden');
+            } catch (e) { console.error(e); }
+        }
+
+        function restartRound() {
+            document.getElementById('roundCompleteModal').classList.add('hidden');
+            applyModeAndSort();
+        }
+    </script>
+</body>
+</html>
